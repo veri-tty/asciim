@@ -6,10 +6,6 @@
 #include <assert.h>
 int main(int argc, char **argv)
 {
-    /*
-    Dieser Programmrahmen ist nur zur Hilfe gedacht, er kann gerne geändert werden.
-    Die Fehlerbehandlung sollte jedoch in etwa so aussehen.
-    */
 
     if (argc < 2)
     {
@@ -17,65 +13,115 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    char *inputPPMPath = /* TODO: get from argv */
+    char *inputPPMPath = argv[1];
     FILE *ppmFile = fopen(inputPPMPath, "r");
 
     if (ppmFile == NULL)
     {
-        perror("Opening file failed: ");
+        perror("opening file failed: ");
         return 2;
     }
 
-    /*
-    You can read data from a file using fscanf.
-    https://cplusplus.com/reference/cstdio/fscanf/
 
-    Hint: fscanf can ignore whitespace characters like '\n' or ' ' if you specify a whitespace character in the format string.
-    e.g. fscanf(file, "%d %d", ...) will read two integers separated by ANY whitespace character. Leading whitespace is ignored.
-    */
-
-    // Example: Read P3 magic string
     char p3[3];
-    fscanf(ppmFile, "%s", p3);
-    if (p3[0] != 'P' || p3[1] != '3' || p3[2] != '\0')
+    if (fscanf(ppmFile, "%s", p3) != 1 || p3[0] != 'P' || p3[1] != '3' || p3[2] != '\0')
     {
-        printf("Invalid file format. Expected P3, got %s", p3);
+        printf("invalid file: expextin p3 but getting %s", p3);
+        fclose(ppmFile);
         return 3;
     }
 
     int width = 0;
     int height = 0;
-    // TODO: Read width and height from file
-    // TODO: print width and height
+
+    if (fscanf(ppmFile, "%d %d", &width, &height) != 2 || width <= 0 || height <= 0)
+    {
+        fprintf(stderr, "could not read img dimensions\n");
+        fclose(ppmFile);
+        return 3;
+    }
+
+    printf("widtth: %d, height: %d\n", width, height);
 
     int valueRange;
-    // TODO: Read value range from file. Optional: Make sure it is 255, abort and return 4 otherwise.
+
+    if (fscanf(ppmFile, "%d", &valueRange) != 1)
+    {
+        fprintf(stderr, "could not read val range\n");
+        fclose(ppmFile);
+        return 3;
+    }
+
+    if (valueRange != 255)
+    {
+        fprintf(stderr, "Unexpected value range: %d (expected 255)\n", valueRange);
+        fclose(ppmFile);
+        return 4;
+    }
 
 
-    /*
-    TODO: Read pixel data
-    */
+    int totalPixels = width * height;
+    unsigned char *pixels = malloc(totalPixels * 3 * sizeof(unsigned char));
 
-    // Don't forget to close the file
+    if (pixels == NULL)
+    {
+        fprintf(stderr, "Memory allocation failed\n");
+        fclose(ppmFile);
+        return 5;
+    }
+
+    for (int i = 0; i < totalPixels; i++)
+    {
+        int red, green, blue;
+
+        if (fscanf(ppmFile, "%d %d %d", &red, &green, &blue) != 3)
+        {
+            fprintf(stderr, "unexpected end of file @ pixel %d\n", i);
+            free(pixels);
+            fclose(ppmFile);
+            return 5;
+        }
+
+        pixels[i * 3] = (unsigned char)red;
+        pixels[i * 3 + 1] = (unsigned char)green;
+        pixels[i * 3 + 2] = (unsigned char)blue;
+    }
+
     fclose(ppmFile);
 
-    // ----------------------
-
-    // Create and open output file
     FILE *outputFile = fopen("ascii_meme.txt", "w");
 
-    /*
-    You can write individual characters to a file using fputc: https://cplusplus.com/reference/cstdio/fputc/
-    or an entire string with fputs: https://cplusplus.com/reference/cstdio/fputs/
-    */
+    if (outputFile == NULL)
+    {
+        perror("opening output file failed: ");
+        free(pixels);
+        return 6;
+    }
 
-    /*
-    TODO: Convert to ascii art and write to file
-    */
+    char asciiMap[10] = "@%#ox;:,. ";
 
-    // Don't forget to close the file
+    for (int row = 0; row < height; row++)
+    {
+        for (int col = 0; col < width; col++)
+        {
+            int pixelIndex = (row * width + col) * 3;
+            unsigned char red = pixels[pixelIndex];
+            unsigned char green = pixels[pixelIndex + 1];
+            unsigned char blue = pixels[pixelIndex + 2];
+
+            int brightness = (red + green + blue) / 3;
+
+            int charIndex = (brightness * 10) / 256;
+
+            fputc(asciiMap[charIndex], outputFile);
+        }
+        fputc('\n', outputFile);
+    }
+
+    free(pixels);
+
     fclose(outputFile);
 
-    printf("End of process.\n");
+    printf("tschüssi\n");
     return 0;
 }
